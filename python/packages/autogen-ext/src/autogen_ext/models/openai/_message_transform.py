@@ -135,6 +135,7 @@ conditional_user_transformer = build_conditional_transformer_func(
 """
 
 from typing import Any, Callable, Dict, List, cast, get_args
+from urllib.parse import urlparse
 
 from autogen_core import (
     FunctionCall,
@@ -219,6 +220,21 @@ def _set_prepend_text_content(message: LLMMessage, context: Dict[str, Any]) -> D
     return {"content": prefix + message.content}
 
 
+_IMAGE_URL_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff", ".tif")
+
+
+def _is_image_url(value: str) -> bool:
+    """Return True if value is a bare http(s) URL with a known image file extension."""
+    if not value or any(ch.isspace() for ch in value):
+        return False
+    parsed = urlparse(value)
+    return (
+        parsed.scheme in ("http", "https")
+        and bool(parsed.netloc)
+        and parsed.path.lower().endswith(_IMAGE_URL_EXTENSIONS)
+    )
+
+
 def _set_multimodal_content(
     message: LLMMessage, context: Dict[str, Any]
 ) -> Dict[str, List[ChatCompletionContentPartParam]]:
@@ -228,7 +244,7 @@ def _set_multimodal_content(
 
     for idx, part in enumerate(message.content):
         if isinstance(part, str):
-            if part.startswith("http://") or part.startswith("https://"):
+            if _is_image_url(part):
                 parts.append(
                     cast(ChatCompletionContentPartImageParam, {"type": "image_url", "image_url": {"url": part}})
                 )

@@ -2677,6 +2677,46 @@ async def test_multimodal_message_test(
 
 
 @pytest.mark.asyncio
+async def test_multimodal_message_url_handling() -> None:
+    """Plain URL text stays text; only bare http(s) URLs with image extensions become image_url."""
+    plain_urls = [
+        "https://example.com/docs",
+        "http://example.com/page.html",
+        "https://example.com/api/data.json",
+        "https://example.com/diagram.png is a link",
+        "https://",
+        "http:///foo.png",
+        "ftp://example.com/photo.png",
+    ]
+    image_urls = [
+        "https://img.lycheer.net/xupload/398/68bfe4c56efxx04c62d.png",
+        "http://example.com/photo.JPG?w=800&h=600",
+        "https://example.com/image.webp#top",
+        "https://example.com/anim.gif",
+    ]
+    message = UserMessage(
+        content=["Describe this:", *plain_urls, *image_urls],
+        source="user",
+    )
+    params = to_oai_type(message, prepend_name=False, model="gpt-4o", model_family=ModelFamily.GPT_4O)
+    content = params[0]["content"]
+    assert isinstance(content, list)
+    assert content[0] == {"type": "text", "text": "Describe this:"}
+    for i, url in enumerate(plain_urls, start=1):
+        assert content[i] == {"type": "text", "text": url}
+    for i, url in enumerate(image_urls, start=1 + len(plain_urls)):
+        assert content[i] == {"type": "image_url", "image_url": {"url": url}}
+
+    # Verify prepend_name still applies when the first part is a plain URL string
+    prepend_msg = UserMessage(content=["https://example.com/docs", image_urls[0]], source="alice")
+    prepend_params = to_oai_type(prepend_msg, prepend_name=True, model="gpt-4o", model_family=ModelFamily.GPT_4O)
+    prepend_content = prepend_params[0]["content"]
+    assert isinstance(prepend_content, list)
+    assert prepend_content[0] == {"type": "text", "text": "alice said:\nhttps://example.com/docs"}
+    assert prepend_content[1] == {"type": "image_url", "image_url": {"url": image_urls[0]}}
+
+
+@pytest.mark.asyncio
 async def test_mistral_remove_name() -> None:
     # Test that the name pramaeter is removed from the message
     # when the model is Mistral
