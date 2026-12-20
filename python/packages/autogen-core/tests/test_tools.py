@@ -1,6 +1,8 @@
 import inspect
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from functools import partial
+from pathlib import Path
 from typing import Annotated, List
 
 import pytest
@@ -478,6 +480,27 @@ async def test_func_tool_return_list() -> None:
     assert isinstance(result, list)
     assert result == [1, 2]
     assert tool.return_value_as_string(result) == "[1, 2]"
+
+
+def test_return_value_as_string_dict_and_list() -> None:
+    class _CustomObj:
+        def __repr__(self) -> str:
+            return "CustomObj()"
+
+    tool = MyTool()
+    assert tool.return_value_as_string({"a": 1, "b": "two"}) == '{"a": 1, "b": "two"}'
+    assert tool.return_value_as_string([1, "two"]) == '[1, "two"]'
+
+    ts = datetime(2026, 9, 4, 12, 0, tzinfo=timezone.utc)
+    non_json_values = [
+        {"path": Path("/tmp/example.txt")},
+        {"timestamp": ts},
+        {"raw": b"bytes"},
+        {"obj": _CustomObj()},
+        [Path("/tmp/example.txt"), ts, b"bytes", _CustomObj()],
+    ]
+    for value in non_json_values:
+        assert tool.return_value_as_string(value) == str(value)
 
 
 def test_nested_tool_schema_generation() -> None:

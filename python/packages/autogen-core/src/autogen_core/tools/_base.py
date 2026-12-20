@@ -171,11 +171,11 @@ class BaseTool(ABC, Tool, Generic[ArgsT, ReturnT], ComponentBase[BaseModel]):
                 return json.dumps(dumped)
             return str(dumped)
 
-        if isinstance(value, dict):
-            return json.dumps(value)
-
-        if isinstance(value, list):
-            return json.dumps(value)
+        if isinstance(value, (dict, list)):
+            try:
+                return json.dumps(value)
+            except TypeError:
+                return str(value)
 
         return str(value)
 
