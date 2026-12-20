@@ -206,6 +206,49 @@ async def test_openai_chat_completion_client_serialization() -> None:
 
 
 @pytest.mark.asyncio
+async def test_openai_client_http_client_serialization() -> None:
+    async with httpx.AsyncClient(verify=False) as http_client:
+        client = OpenAIChatCompletionClient(model="gpt-4.1-nano", api_key="sk-password", http_client=http_client)
+        assert client._client._client is http_client  # pyright: ignore[reportPrivateUsage]
+        with pytest.raises(ValueError, match="http_client cannot be serialized"):
+            client.dump_component()
+
+    client_none = OpenAIChatCompletionClient(model="gpt-4.1-nano", api_key="sk-password", http_client=None)
+    config = client_none.dump_component()
+    assert "http_client" not in config.config
+    reloaded = OpenAIChatCompletionClient.load_component(config)
+    assert reloaded
+
+
+@pytest.mark.asyncio
+async def test_azure_openai_client_http_client_serialization() -> None:
+    async with httpx.AsyncClient(verify=False) as http_client:
+        client = AzureOpenAIChatCompletionClient(
+            model="gpt-4.1-nano",
+            azure_endpoint="https://example.openai.azure.com",
+            api_version="2024-10-21",
+            api_key="sk-password",
+            http_client=http_client,
+        )
+        assert client._client._client is http_client  # pyright: ignore[reportPrivateUsage]
+        with pytest.raises(ValueError, match="http_client cannot be serialized"):
+            client.dump_component()
+
+    client_none = AzureOpenAIChatCompletionClient(
+        model="gpt-4.1-nano",
+        azure_endpoint="https://example.openai.azure.com",
+        api_version="2024-10-21",
+        api_key="sk-password",
+        http_client=None,
+    )
+    pytest.importorskip("azure.core.credentials")
+    config = client_none.dump_component()
+    assert "http_client" not in config.config
+    reloaded = AzureOpenAIChatCompletionClient.load_component(config)
+    assert reloaded
+
+
+@pytest.mark.asyncio
 async def test_openai_chat_completion_client_raise_on_unknown_model() -> None:
     with pytest.raises(ValueError, match="model_info is required"):
         _ = OpenAIChatCompletionClient(model="unknown", api_key="api_key")
